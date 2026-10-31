@@ -68,5 +68,11 @@ ipcMain.handle('silent-print', (event, opts) => {
   });
 });
 
+ipcMain.on('refocus', () => {
+  if (!win) return;
+  win.blur();
+  win.focus();
+  win.webContents.focus();
+});
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => app.quit());
