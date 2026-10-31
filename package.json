@@ -16,8 +16,8 @@
     "productName": "Barcode Label Printer",
     "files": ["main.js", "preload.js", "index.html"],
     "win": {
-      "target": "portable",
-      "artifactName": "BarcodeLabelPrinter.exe"
+      "target": "nsis",
+      "artifactName": "BarcodeLabelPrinterSetup.exe"
     }
   }
 }
