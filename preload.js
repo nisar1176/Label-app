@@ -14,3 +14,16 @@ window.print = function () {
       window.dispatchEvent(new Event('afterprint'));
     });
 };
+
+// Give keyboard focus back after alert/confirm boxes
+const _alert = window.alert.bind(window);
+window.alert = function (m) {
+  _alert(m);
+  ipcRenderer.send('refocus');
+};
+const _confirm = window.confirm.bind(window);
+window.confirm = function (m) {
+  const r = _confirm(m);
+  ipcRenderer.send('refocus');
+  return r;
+};
