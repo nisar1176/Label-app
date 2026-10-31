@@ -7,8 +7,8 @@ const path = require('path');
 // the app to see the list of names.
 // Leave as is to use the Windows default printer.
 const PRINTERS = {
-  normal: 'PUT BARCODE PRINTER NAME HERE',
-  shelf:  'PUT SHELF PRINTER NAME HERE'
+  normal: 'BARCODE',
+  shelf:  'SHELF'
 };
 // ===========================================================
 
