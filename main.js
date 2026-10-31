@@ -56,15 +56,7 @@ ipcMain.handle('silent-print', (event, opts) => {
         height: Math.round(opts.h * 25400)
       }
     };
-    if (name) options.deviceName = name;    win.webContents.getPrintersAsync().then(function (list) {
-      const found = list.some(function (p) { return p.name === name; });
-      dialog.showMessageBox(win, {
-        message: 'Profile: ' + opts.profile +
-                 '\nPrinter: ' + (name || 'DEFAULT') +
-                 '\nFound in Windows: ' + found +
-                 '\nSize: ' + opts.w + ' x ' + opts.h
-      });
-    });
+    if (name) options.deviceName = name;
 
     win.webContents.print(options, (success, reason) => {
       if (!success) {
