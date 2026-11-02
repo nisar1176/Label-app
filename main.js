@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, screen } = require('electron');
 const path = require('path');
 
 // ================== EDIT THESE TWO NAMES ==================
@@ -16,8 +16,12 @@ let win;
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1280,
-    height: 800,
+        width: 800,
+    height: Math.min(900, screen.getPrimaryDisplay().workAreaSize.height - 50),
+    useContentSize: true,
+    minWidth: 800,
+    maxWidth: 800,
+    maximizable: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: false,
