@@ -17,6 +17,7 @@
     "files": ["main.js", "preload.js", "index.html"],
     "win": {
       "target": "nsis",
+      "icon": "icon.ico",
       "artifactName": "BarcodeLabelPrinterSetup.exe"
     }
   }
