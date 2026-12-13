@@ -99,6 +99,17 @@
   .bulk-map .bm-sep.off { opacity:.45; }
   .bulk-map .bm.bad { border-color:#d93025; background:#fdecea; }
   .pd-table td.sysval { color:#188038; font-style:italic; }
+  .bk-selbar { display:flex; align-items:center; gap:8px; margin-top:6px; }
+  .bk-selbar button { width:auto; margin:0; padding:4px 12px; font-size:12px; }
+  .bk-selbar span { font-size:12px; font-weight:700; color:#188038; }
+  /* View table: fills the whole app window; only the rows scroll */
+  #bulkColsBackdrop { padding:0; }
+  #bulkColsBackdrop .modal { width:100%; max-width:none; height:100%; max-height:none; margin:0; border-radius:0; box-sizing:border-box; display:flex; flex-direction:column; overflow:auto; }
+  #bulkColsBackdrop .modal > * { flex:0 0 auto; }
+  #bulkColsBackdrop .modal > .pd-tablewrap { flex:1 1 0; min-height:200px; overflow:auto; }
+  #bkTable th { position:sticky; top:0; z-index:1; }
+  #bkTable input[type=checkbox] { width:15px; height:15px; margin:0; vertical-align:middle; cursor:pointer; }
+  #bkTable tr.bk-off td { opacity:.45; }
   #bulkCard .bulk-batch { margin:0; display:flex; align-items:center; gap:6px; white-space:nowrap; flex:0 0 auto; }
   #bulkCard .bulk-checks { display:flex; align-items:center; gap:10px 24px; flex-wrap:wrap; margin-top:4px; margin-bottom:2px; }
   #bulkCard .bulk-checks .check-row { margin-top:0; }
@@ -1024,7 +1035,7 @@
       <button type="button" class="primary" id="bulkClearBtn"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Clear</span></button>
       <button type="button" class="primary print-btn" id="bulkPrintBtn" disabled><span>&#128424; Print all labels</span></button>
     </div>
-    <button type="button" class="bulk-cols-btn" id="bulkColsBtn" title="Set which column holds each field and the separator, and preview the first 5 rows"><span class="bc-label">&#9881; Columns &amp; separator</span><span class="bc-sum" id="bulkColsSummary"></span><span class="bc-arrow">&#9656;</span></button>
+    <button type="button" class="bulk-cols-btn" id="bulkColsBtn" title="Set which column holds each field and the separator, and preview and select the rows to print"><span class="bc-label">&#9881; View table</span><span class="bc-sum" id="bulkColsSummary"></span><span class="bc-arrow">&#9656;</span></button>
     <div id="bulkStatus" class="none"></div>
     <div class="bulk-checks">
       <label class="field bulk-batch">
@@ -1046,7 +1057,7 @@
 
 <div class="modal-backdrop" id="bulkColsBackdrop">
   <div class="modal pd-modal">
-    <h2><span>Bulk print &mdash; columns &amp; separator</span> <button class="close-x" id="bkClose">&times;</button></h2>
+    <h2><span>View table</span> <button class="close-x" id="bkClose">&times;</button></h2>
     <div class="pd-file">Type the column number or letter of your file for each field. Leave a box empty and that field is taken from the system product data (quantity 1, line number automatic).</div>
   <div class="bulk-map" id="bulkMap" title="Type the column letter of your file for each field (A, B, C...). Leave a field empty and it is taken from the system product data (qty = 1, line no. = automatic).">
     <label class="bm"><span>Barcode</span><input type="text" id="bmCode" data-f="code" maxlength="3" placeholder="A" autocomplete="off" spellcheck="false"></label>
@@ -1057,6 +1068,11 @@
     <label class="bm bm-sep" title="Text/CSV files only: the character that separates the columns. Auto = tab, semicolon, pipe or comma, whichever the first line uses."><span>Separator</span><select id="bmSep"><option value="auto">Auto</option><option value="comma">Comma ,</option><option value="tab">Tab</option><option value="semi">Semicolon ;</option><option value="pipe">Pipe |</option><option value="space">Space</option></select></label>
   </div>
     <div class="pd-msgs" id="bkMsgs"></div>
+    <div class="bk-selbar" id="bkSelBar" hidden>
+      <button type="button" class="secondary-btn" id="bkAll">Select all</button>
+      <button type="button" class="secondary-btn" id="bkNone">Unselect all</button>
+      <span id="bkSelCount"></span>
+    </div>
     <div class="pd-tablewrap"><table class="pd-table" id="bkTable"></table></div>
     <div class="pd-note" id="bkNote"></div>
     <div class="pd-actions">
@@ -3143,6 +3159,7 @@
 
   // ---------- bulk print from a list ----------
   var bulkItems = [];
+  var bulkOff = new Set();    // file row numbers that are unticked (empty = print all)
 
   // ---- column mapping (which column of the file holds which field) ----
   var BULK_FIELDS = [
@@ -3429,7 +3446,7 @@
       else if (bulkMap.qty >= 0 && qtyRaw !== '' && qtyNum === 0) { zeroQty++; continue; }   // quantity 0 = do not print
       var qty = Math.max(1, qtyNum || 1);
       var lineNo = cell(row, bulkMap.lineNo);
-      items.push({ code: code, name: name, price: price, qty: qty, lineNo: lineNo });
+      items.push({ row: i, code: code, name: name, price: price, qty: qty, lineNo: lineNo });
     }
     return { items: items, skipped: skipped, zeroQty: zeroQty, badQty: badQty };
   }
@@ -3519,6 +3536,8 @@
     bulkRows = [];
     bulkText = null;
     bulkXlsx = false;
+    bulkOff.clear();
+    bulkSyncSel();
     bulkUpdateColsSummary();
     bulkRenderModal();
     $('bmSep').disabled = false;
@@ -3534,6 +3553,7 @@
   // Re-reads the loaded rows with the current column mapping and updates status.
   function refreshBulk() {
     refreshBulkCore();
+    bulkSyncSel();
     bulkRenderModal();
   }
   function refreshBulkCore() {
@@ -3595,6 +3615,7 @@
     var span = document.createElement('span');
     span.className = 'bulk-msg';
     span.textContent = msg;
+    span.setAttribute('data-rest', msg.slice((bulkItems.length.toLocaleString() + ' items, ' + totalLabels.toLocaleString() + ' labels').length));
     status.appendChild(span);
     status.title = full;
     $('bulkPrintBtn').disabled = false;
@@ -3608,12 +3629,14 @@
     if (!bulkItems.length) return;
     var old = status.querySelector('.bulk-preview');
     if (old) old.remove();
-    var it = bulkItems[0], r = it;
+    var it = bulkPicked()[0];
+    if (!it) return;
+    var r = it;
     try { r = backfillFromProductData([it], $('bulkUseSystemDesc').checked).items[0]; } catch (e) {}
     function orDash(x) { return x ? x : '\u2014'; }
     var d = document.createElement('div');
     d.className = 'bulk-preview';
-    d.textContent = 'Row 1 \u2192 ' + orDash(r.code) + ' | ' + orDash(r.name) + ' | ' + orDash(r.price) +
+    d.textContent = 'Row ' + (bulkItems.indexOf(it) + 1) + ' \u2192 ' + orDash(r.code) + ' | ' + orDash(r.name) + ' | ' + orDash(r.price) +
       ' | Qty ' + r.qty + ' | Line ' + (r.lineNo || 'auto');
     d.title = 'First data row as it will print: barcode | description | retail | quantity | line no. (\u2014 = empty)';
     status.appendChild(d);
@@ -3632,6 +3655,7 @@
     bulkUpdateColsSummary();
     if (bulkText === null) return;
     bulkRows = textToRows(bulkText);
+    bulkOff.clear();          // a different separator can split the lines differently
     bulkMap = JSON.parse(JSON.stringify(userMap));
     buildMapSelects();
     detectHeader(bulkRows);
@@ -3647,7 +3671,8 @@
     var status = $('bulkStatus');
     status.textContent = 'Loading\u2026';
     bulkItems = []; bulkRows = [];
-    $('bulkPrintBtn').disabled = true;
+    bulkOff.clear();
+    bulkSyncSel();
     status.classList.remove('none');
     function fail(msg) {
       status.textContent = msg;
@@ -3685,38 +3710,83 @@
   });
 
 
-  // ---------- popup: columns, separator and a preview of the first 5 rows ----------
+  // ---------- row selection ----------
+  function bulkPicked() {
+    return bulkItems.filter(function (it) { return !bulkOff.has(it.row); });
+  }
+  function bulkSyncSel() {
+    var total = bulkItems.length, picked = bulkPicked(), sel = picked.length, some = sel < total;
+    var blocked = bulkMapInvalid || picked.some(function (it) { return it.qty > MAX_BULK_QTY; });
+    $('bulkPrintBtn').disabled = !sel || blocked;
+    $('bulkPrintBtn').querySelector('span').textContent = '\uD83D\uDDA8 ' +
+      (some && sel ? 'Print selected (' + sel.toLocaleString() + ')' : 'Print all labels');
+    var labels = picked.reduce(function (sum, it) { return sum + it.qty; }, 0).toLocaleString();
+    $('bkSelCount').textContent = sel.toLocaleString() + ' of ' + total.toLocaleString() + ' selected \u00B7 ' + labels + ' labels';
+    var span = $('bulkStatus').querySelector('.bulk-msg[data-rest]');
+    if (span) {
+      span.textContent = (some ? sel.toLocaleString() + ' of ' + total.toLocaleString() + ' selected, ' :
+        total.toLocaleString() + ' items, ') + labels + ' labels' + span.getAttribute('data-rest');
+    }
+    addBulkPreview();
+  }
+  function bulkSetAll(on) {
+    bulkOff.clear();
+    if (!on) bulkItems.forEach(function (it) { bulkOff.add(it.row); });
+    Array.prototype.forEach.call($('bkTable').querySelectorAll('input'), function (box) {   // no rebuild: keeps scroll position
+      box.checked = on;
+      box.parentNode.parentNode.classList.toggle('bk-off', !on);
+    });
+    bulkSyncSel();
+  }
+  $('bkAll').addEventListener('click', function () { bulkSetAll(true); });
+  $('bkNone').addEventListener('click', function () { bulkSetAll(false); });
+  $('bkTable').addEventListener('change', function (e) {
+    var box = e.target, r = Number(box.getAttribute('data-row'));
+    if (box.checked) bulkOff.delete(r); else bulkOff.add(r);
+    box.parentNode.parentNode.classList.toggle('bk-off', !box.checked);
+    bulkSyncSel();
+  });
+
+  // ---------- popup: columns, separator and a preview of all rows ----------
   function bulkRenderModal() {
     var back = $('bulkColsBackdrop');
     if (!back.classList.contains('open')) return;
     var msgs = $('bkMsgs'), tbl = $('bkTable'), note = $('bkNote');
     msgs.textContent = ''; tbl.textContent = ''; note.textContent = '';
+    $('bkSelBar').hidden = true;
     function msg(cls, t) { var d = document.createElement('div'); d.className = 'pd-msg ' + cls; d.textContent = t; msgs.appendChild(d); }
     var bad = false;
     BULK_FIELDS.forEach(function (f) { if ($(f.id).parentNode.classList.contains('bad')) bad = true; });
     if (bad) msg('err', 'A column box is not valid — use a number (1, 2, 3\u2026) or a letter (A, B, C\u2026). The Barcode box cannot be empty.');
-    if (!bulkRows.length) { msg('', 'No file loaded yet \u2014 press \u201CChoose file\u2026\u201D to see how its first 5 rows will be read.'); return; }
+    if (bad) return;
+    if (!bulkRows.length) { msg('', 'No file loaded yet \u2014 press \u201CChoose file\u2026\u201D to see how its rows will be read.'); return; }
     var res = parseBulkRows(bulkRows), items = res.items;
     if (!items.length) { msg('err', 'No valid rows \u2014 check the column positions' + (bulkXlsx ? '.' : ' and the separator.')); return; }
     var big = items.filter(function (it) { return it.qty > MAX_BULK_QTY; }).length;
-    if (big) msg('block', '\u26D4 Quantity above ' + MAX_BULK_QTY.toLocaleString() + ' in ' + big + ' row(s) \u2014 check the Quantity column. Printing is disabled until this is fixed.');
+    if (big) msg('block', '\u26D4 Quantity above ' + MAX_BULK_QTY.toLocaleString() + ' in ' + big + ' row(s) \u2014 check the Quantity column. Untick those rows or fix the column to print.');
     if (bulkHasHeader) msg('', 'Title row skipped.');
     if (res.badQty) msg('warn', '\u26A0 ' + res.badQty + ' row(s) have an invalid quantity (negative, decimal or text) \u2014 they will print 1 label.');
-    var five = items.slice(0, 5).map(function (it) { return { code: it.code, name: it.name, price: it.price, qty: it.qty, lineNo: it.lineNo }; });
-    var filled = five;
-    try { filled = backfillFromProductData(five.map(function (x) { return Object.assign({}, x); }), $('bulkUseSystemDesc').checked).items; } catch (e) {}
+    var all = items.map(function (it) { return { row: it.row, code: it.code, name: it.name, price: it.price, qty: it.qty, lineNo: it.lineNo }; });
+    var filled = all;
+    try { filled = backfillFromProductData(all.map(function (x) { return Object.assign({}, x); }), $('bulkUseSystemDesc').checked).items; } catch (e) {}
     function head(label, key) {
       var i = bulkMap[key];
       return label + ' (' + (i >= 0 ? colLetter(i) : 'system') + ')';
     }
     var tr = document.createElement('tr');
-    ['#', head('Barcode', 'code'), head('Description', 'name'), head('Retail', 'price'), head('Quantity', 'qty'), head('Line No', 'lineNo')].forEach(function (h) {
+    ['', '#', head('Barcode', 'code'), head('Description', 'name'), head('Retail', 'price'), head('Quantity', 'qty'), head('Line No', 'lineNo')].forEach(function (h) {
       var th = document.createElement('th'); th.textContent = h; tr.appendChild(th);
     });
     tbl.appendChild(tr);
     function cell(row, text, sys) { var td = document.createElement('td'); td.textContent = text; td.title = text; if (sys) td.className = 'sysval'; row.appendChild(td); }
-    five.forEach(function (it, i) {
+    all.forEach(function (it, i) {
       var f = filled[i] || it, row = document.createElement('tr');
+      var box = document.createElement('input');
+      box.type = 'checkbox'; box.checked = !bulkOff.has(it.row);
+      box.setAttribute('data-row', it.row);
+      box.setAttribute('aria-label', 'Print row ' + (i + 1));
+      var boxCell = document.createElement('td'); boxCell.appendChild(box); row.appendChild(boxCell);
+      if (!box.checked) row.className = 'bk-off';
       cell(row, String(i + 1));
       cell(row, it.code);
       cell(row, it.name || f.name || '\u2014', !it.name && !!f.name);
@@ -3726,7 +3796,9 @@
       tbl.appendChild(row);
     });
     var sel = $('bmSep');
-    note.textContent = 'Showing the first ' + five.length + ' of ' + items.length.toLocaleString() + ' rows \u00B7 ' +
+    $('bkSelBar').hidden = false;
+    bulkSyncSel();
+    note.textContent = items.length.toLocaleString() + ' rows \u00B7 ' +
       (bulkXlsx ? 'Excel file (no separator)' : 'separator: ' + sel.options[sel.selectedIndex].text) +
       ' \u00B7 green italic = taken from the system product data';
   }
@@ -3743,14 +3815,20 @@
       e.stopImmediatePropagation(); e.preventDefault(); bulkCloseModal();
     }
   }, true);
-  BULK_FIELDS.forEach(function (f) { $(f.id).addEventListener('input', bulkRenderModal); });
-  $('bmSep').addEventListener('change', bulkRenderModal);
+  BULK_FIELDS.forEach(function (f) { $(f.id).addEventListener('input', function () { if (!bulkRows.length) bulkRenderModal(); }); });
+  $('bmSep').addEventListener('change', function () { if (bulkText === null) bulkRenderModal(); });
   $('bulkUseSystemDesc').addEventListener('change', bulkRenderModal);
 
   $('bulkPrintBtn').addEventListener('click', function () {
     if (bulkItems.length === 0) return;
     var useSystemDesc = $('bulkUseSystemDesc').checked;
-    var resolved = backfillFromProductData(bulkItems, useSystemDesc);
+    // only ticked rows; an automatic line number stays the row's position in the full list
+    var picked = [];
+    bulkItems.forEach(function (it, i) {
+      if (!bulkOff.has(it.row)) picked.push(Object.assign({}, it, { lineNo: it.lineNo || String(i + 1) }));
+    });
+    if (!picked.length) return;
+    var resolved = backfillFromProductData(picked, useSystemDesc);
     var jobLabels = resolved.items.reduce(function (sum, it) { return sum + it.qty; }, 0) + ($('printLineNumbers').checked ? resolved.items.length : 0);
     if (jobLabels > 100000) { alert('That is ' + jobLabels.toLocaleString() + ' labels \u2014 too many for one go. Split the file into smaller lists (under 100,000 labels).'); return; }
     if (jobLabels > 5000 && !confirm('You are about to print ' + jobLabels.toLocaleString() + ' labels. This can take a long time and use a lot of paper.\n\nContinue?')) return;
