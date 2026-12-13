@@ -102,11 +102,22 @@
   .bk-selbar { display:flex; align-items:center; gap:8px; margin-top:6px; }
   .bk-selbar button { width:auto; margin:0; padding:4px 12px; font-size:12px; }
   .bk-selbar span { font-size:12px; font-weight:700; color:#188038; }
+  /* View table button: larger, name only (column summary hidden) */
+  #bulkCard { margin-top:36px; padding-top:6px; padding-bottom:6px; }   /* gives back the 12px the taller button takes */
+  #bulkCard .bulk-cols-btn { height:36px; margin-top:2px; justify-content:center; font-size:14px; font-weight:800; }
+  #bulkCard .bulk-cols-btn .bc-sum { display:none; }
   /* View table: fills the whole app window; only the rows scroll */
   #bulkColsBackdrop { padding:0; }
   #bulkColsBackdrop .modal { width:100%; max-width:none; height:100%; max-height:none; margin:0; border-radius:0; box-sizing:border-box; display:flex; flex-direction:column; overflow:auto; }
   #bulkColsBackdrop .modal > * { flex:0 0 auto; }
   #bulkColsBackdrop .modal > .pd-tablewrap { flex:1 1 0; min-height:200px; overflow:auto; }
+  /* product data preview: same full-window layout; "What happens" wraps so every change is readable */
+  #pdBackdrop { padding:0; }
+  #pdBackdrop .modal { width:100%; max-width:none; height:100%; max-height:none; margin:0; border-radius:0; box-sizing:border-box; display:flex; flex-direction:column; overflow:auto; }
+  #pdBackdrop .modal > * { flex:0 0 auto; }
+  #pdBackdrop .modal > .pd-tablewrap { flex:1 1 0; min-height:200px; overflow:auto; }
+  #pdTable th { position:sticky; top:0; z-index:1; }
+  #pdTable td.r-new, #pdTable td.r-upd { white-space:normal; max-width:320px; min-width:160px; }
   #bkTable th { position:sticky; top:0; z-index:1; }
   #bkTable input[type=checkbox] { width:15px; height:15px; margin:0; vertical-align:middle; cursor:pointer; }
   #bkTable tr.bk-off td { opacity:.45; }
@@ -2252,7 +2263,8 @@
         strip[sk] = low;
         entry = { r: r, st: 'new', changes: [] };
       }
-      if (plan.preview.length < 5) plan.preview.push(entry);
+      // update: list every item that changes; load: a sample of 5 is enough
+      if (mode === 'update' ? entry.st !== 'same' : plan.preview.length < 5) plan.preview.push(entry);
     }
     return plan;
   }
@@ -2313,7 +2325,7 @@
     sum.textContent = mode === 'load'
       ? n.toLocaleString() + ' products will be saved' + (products.length ? ' (replacing ' + products.length.toLocaleString() + ' saved)' : '') + (sk ? ' · ' + sk.toLocaleString() + ' rows skipped' : '')
       : plan.updated.toLocaleString() + ' updated · ' + plan.added.toLocaleString() + ' added · ' + plan.unchanged.toLocaleString() + ' unchanged' + (sk ? ' · ' + sk.toLocaleString() + ' rows skipped' : '');
-    // first 5 rows, only the columns that are mapped
+    // update: all changed rows, load: first 5; only the columns that are mapped
     var show = ['short', 'full', 'price', 'cost', 'vat', 'arabic'].filter(function (k) { return pdCol(pdMaps[mode][k]) >= 0; });
     var thead = pdEl('tr'); thead.appendChild(pdEl('th', '', 'File line')); thead.appendChild(pdEl('th', '', 'Barcode'));
     show.forEach(function (k) { thead.appendChild(pdEl('th', '', pdLabel(k))); });
@@ -2325,13 +2337,15 @@
       var tdc = pdEl('td', '', en.r.code); tdc.title = en.r.code; tr.appendChild(tdc);
       show.forEach(function (k) { var v = en.r[k]; var td = pdEl('td', '', v === '' ? '—' : v); td.title = v; tr.appendChild(td); });
       if (mode === 'update') {
-        var t = en.st === 'new' ? 'NEW product' : (en.st === 'same' ? 'No change' : 'Update: ' + en.changes.slice(0, 2).join('; ') + (en.changes.length > 2 ? ' (+' + (en.changes.length - 2) + ' more)' : ''));
+        var t = en.st === 'new' ? 'NEW product' : (en.st === 'same' ? 'No change' : 'Update: ' + en.changes.join('; '));
         var td2 = pdEl('td', en.st === 'new' ? 'r-new' : (en.st === 'upd' ? 'r-upd' : 'r-same'), t); td2.title = t; tr.appendChild(td2);
       }
       tbl.appendChild(tr);
     });
     var missing = ['short', 'full', 'price', 'cost', 'vat', 'arabic'].filter(function (k) { return pdCol(pdMaps[mode][k]) < 0; }).map(pdLabel);
-    note.textContent = 'Showing the first ' + plan.preview.length + ' of ' + n.toLocaleString() + ' rows · separator: ' + parsed.sepName +
+    note.textContent = (mode === 'load' ? 'Showing the first ' + plan.preview.length + ' of ' + n.toLocaleString() + ' rows' :
+        (plan.preview.length ? 'Showing all ' + plan.preview.length.toLocaleString() + ' updated or new items (unchanged ones are not listed)' : 'Nothing will change')) +
+      ' · separator: ' + parsed.sepName +
       (missing.length ? ' · not in file (' + (mode === 'update' ? 'kept as saved' : 'left empty') + '): ' + missing.join(', ') : '');
     $('pdImport').disabled = blocked && !$('pdOverride').checked;
   }
@@ -2352,6 +2366,7 @@
     $('pdBackdrop').classList.remove('open');
     pdPending = null;
     $('pdMapHost').textContent = '';
+    $('pdTable').textContent = '';   // the full list can be thousands of rows
   }
   $('pdCancel').addEventListener('click', function () { if (!pdBusy) pdCloseModal(); });
   $('pdClose').addEventListener('click', function () { if (!pdBusy) pdCloseModal(); });
