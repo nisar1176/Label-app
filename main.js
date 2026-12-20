@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, ipcMain, dialog, screen } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, screen, session } = require('electron');
 const path = require('path');
 
 // ================== EDIT THESE TWO NAMES ==================
@@ -11,6 +11,14 @@ const PRINTERS = {
   shelf:  'SHELF'
 };
 // ===========================================================
+
+
+// Fully offline: no internet access from the app.
+app.commandLine.appendSwitch('disable-background-networking');
+app.commandLine.appendSwitch('disable-component-update');
+app.commandLine.appendSwitch('disable-domain-reliability');
+app.commandLine.appendSwitch('disable-features', 'Translate,MediaRouter,OptimizationHints');
+app.commandLine.appendSwitch('no-pings');
 
 let win;
 
@@ -30,6 +38,14 @@ function createWindow() {
   });
   Menu.setApplicationMenu(null);
   win.loadFile(path.join(__dirname, 'index.html'));
+
+  // Block every non-local request, external link and permission.
+  const ses = session.defaultSession;
+  ses.webRequest.onBeforeRequest((details, cb) => cb({ cancel: !/^(file|data|blob|devtools):/i.test(details.url) }));
+  ses.setPermissionRequestHandler((wc, permission, cb) => cb(false));
+  ses.setPermissionCheckHandler(() => false);
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e, url) => { if (!/^file:/i.test(url)) e.preventDefault(); });
 
   // Ctrl+Shift+L = show installed printer names
   win.webContents.on('before-input-event', async (e, input) => {
@@ -63,11 +79,8 @@ ipcMain.handle('silent-print', (event, opts) => {
     if (name) options.deviceName = name;
 
     win.webContents.print(options, (success, reason) => {
-      if (!success) {
-        dialog.showErrorBox('Print failed',
-          'Printer: ' + (name || 'Windows default') + '\nReason: ' + reason);
-      }
-      resolve(success);
+      // Preload shows the error once; returning the reason avoids a double dialog.
+      resolve(success ? true : { success: false, reason: (name || 'Windows default') + ': ' + reason });
     });
   });
 });
