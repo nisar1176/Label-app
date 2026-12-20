@@ -1,4 +1,5 @@
 const { ipcRenderer } = require('electron');
+window.__electronPrint = true;   // page uses this to wait for real print result
 
 // ---------- SHELF label safety check ----------
 // Bulk print: always ask when SHELF is selected.
@@ -68,6 +69,7 @@ function realPrint() {
     })
     .catch(function (err) {
       // Do NOT fire afterprint: the page must not think the labels were printed
+      window.dispatchEvent(new Event('printfailed'));
       window.alert('PRINT FAILED - labels were not printed.\n\n' +
                    ((err && err.message) ? err.message : 'Check the printer and try again.'));
       restoreState();
