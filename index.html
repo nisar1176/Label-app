@@ -122,6 +122,8 @@
   #bkTable th { position:sticky; top:0; z-index:1; }
   #bkTable input[type=checkbox] { width:15px; height:15px; margin:0; vertical-align:middle; cursor:pointer; }
   #bkTable tr.bk-off td { opacity:.45; }
+  .bk-rawwrap { max-height:42vh; overflow-x:scroll; overflow-y:auto; }
+  #bkTable input.bk-qty { width:58px; height:22px; text-align:center; font-weight:800; color:#1a4fb5; background:#eef4ff; border:1px solid #9db8e8; border-radius:4px; box-sizing:border-box; }
   #bulkCard .bulk-batch { margin:0; display:flex; align-items:center; gap:6px; white-space:nowrap; flex:0 0 auto; }
   #bulkCard .bulk-checks { display:flex; align-items:center; gap:10px 24px; flex-wrap:wrap; margin-top:4px; margin-bottom:2px; }
   #bulkCard .bulk-checks .check-row { margin-top:0; }
@@ -1071,19 +1073,19 @@
   <div class="modal pd-modal">
     <h2><span>View table</span> <button class="close-x" id="bkClose">&times;</button></h2>
     <div class="pd-file">Type the column number of your file for each field (1 = first column, 2 = second, up to 999). Leave a box empty and that field is taken from the system product data (quantity 1, line number automatic).</div>
+    <details id="bkRawDetails">
+      <summary style="cursor:pointer;font-weight:700;padding:6px 2px;">Columns &amp; all data preview — tap to show / hide</summary>
   <div class="bulk-map" id="bulkMap" title="Type the column number of your file for each field (1, 2, 3... up to 999). Leave a field empty and it is taken from the system product data (qty = 1, line no. = automatic).">
+    <label class="bm"><span>Line No</span><input type="number" min="0" max="999" step="1" inputmode="numeric" id="bmLine" data-f="lineNo" maxlength="3" placeholder="system" autocomplete="off" spellcheck="false"></label>
     <label class="bm"><span>Barcode</span><input type="number" min="0" max="999" step="1" inputmode="numeric" id="bmCode" data-f="code" maxlength="3" placeholder="1" autocomplete="off" spellcheck="false"></label>
     <label class="bm"><span>Description</span><input type="number" min="0" max="999" step="1" inputmode="numeric" id="bmName" data-f="name" maxlength="3" placeholder="system" autocomplete="off" spellcheck="false"></label>
     <label class="bm"><span>Retail</span><input type="number" min="0" max="999" step="1" inputmode="numeric" id="bmPrice" data-f="price" maxlength="3" placeholder="system" autocomplete="off" spellcheck="false"></label>
     <label class="bm"><span>Quantity</span><input type="number" min="0" max="999" step="1" inputmode="numeric" id="bmQty" data-f="qty" maxlength="3" placeholder="system" autocomplete="off" spellcheck="false"></label>
-    <label class="bm"><span>Line No</span><input type="number" min="0" max="999" step="1" inputmode="numeric" id="bmLine" data-f="lineNo" maxlength="3" placeholder="system" autocomplete="off" spellcheck="false"></label>
     <label class="bm bm-sep" title="Text/CSV files only: the character that separates the columns. Auto = tab, semicolon, pipe or comma, whichever the first line uses."><span>Separator</span><select id="bmSep"><option value="auto">Auto</option><option value="comma">Comma ,</option><option value="tab">Tab</option><option value="semi">Semicolon ;</option><option value="pipe">Pipe |</option><option value="space">Space</option></select></label>
   </div>
     <div class="pd-msgs" id="bkMsgs"></div>
-    <details id="bkRawDetails">
-      <summary style="cursor:pointer;font-weight:700;padding:6px 2px;">All data preview — tap to show / hide</summary>
       <div class="pd-note" id="bkRawNote"></div>
-      <div class="pd-tablewrap" style="overflow:auto;"><table class="pd-table" id="bkRawTable"></table></div>
+      <div class="pd-tablewrap bk-rawwrap"><table class="pd-table" id="bkRawTable"></table></div>
     </details>
     <div class="bk-selbar" id="bkSelBar" hidden>
       <button type="button" class="secondary-btn" id="bkAll">Select all</button>
@@ -3195,7 +3197,8 @@
   ];
   var BULK_MAP_KEY = 'bulkColumnMap';
   var bulkMap = { code: 0, name: 1, price: 2, qty: 3, lineNo: 4 };   // column index, -1 = not in file
-  var bulkRows = [];          // raw rows of the loaded file
+  var bulkRows = [];
+  var bulkQtyEdit = {};          // raw rows of the loaded file
   var bulkHasHeader = false;
   var bulkXlsx = false;       // the loaded file is Excel (no separator)
   var bulkMapInvalid = false; // a column box holds something that is not a column
@@ -3263,7 +3266,7 @@
 
   // text shown on the collapsed "Columns & separator" row
   function bulkUpdateColsSummary() {
-    var parts = [['Barcode', 'code'], ['Description', 'name'], ['Retail', 'price'], ['Quantity', 'qty'], ['Line No', 'lineNo']].map(function (f) {
+    var parts = [['Line No', 'lineNo'], ['Barcode', 'code'], ['Description', 'name'], ['Retail', 'price'], ['Quantity', 'qty']].map(function (f) {
       var i = bulkMap[f[1]];
       return f[0] + ' ' + (i >= 0 ? String(i + 1) : '\u2013');
     });
@@ -3469,6 +3472,7 @@
       if (bulkMap.qty >= 0 && qtyRaw !== '' && !/^\d+(\.0+)?$/.test(qtyRaw)) { badQty++; qtyNum = 1; }   // negative / decimal / text: prints 1 and is flagged
       else if (bulkMap.qty >= 0 && qtyRaw !== '' && qtyNum === 0) { zeroQty++; continue; }   // quantity 0 = do not print
       var qty = Math.max(1, qtyNum || 1);
+      if (bulkQtyEdit[i] !== undefined) qty = bulkQtyEdit[i];
       var lineNo = cell(row, bulkMap.lineNo);
       items.push({ row: i, code: code, name: name, price: price, qty: qty, lineNo: lineNo });
     }
@@ -3560,7 +3564,7 @@
     bulkRows = [];
     bulkText = null;
     bulkXlsx = false;
-    bulkOff.clear();
+    bulkOff.clear(); bulkQtyEdit = {};
     bulkSyncSel();
     bulkUpdateColsSummary();
     bulkRenderModal();
@@ -3669,6 +3673,7 @@
 
   BULK_FIELDS.forEach(function (f) {
     $(f.id).addEventListener('input', function () {
+      bulkQtyEdit = {};   // column change: old quantity edits no longer apply
       readMapSelects(true);
       if (bulkRows.length) refreshBulk();
     });
@@ -3679,7 +3684,7 @@
     bulkUpdateColsSummary();
     if (bulkText === null) return;
     bulkRows = textToRows(bulkText);
-    bulkOff.clear();          // a different separator can split the lines differently
+    bulkOff.clear(); bulkQtyEdit = {};          // a different separator can split the lines differently
     bulkMap = JSON.parse(JSON.stringify(userMap));
     buildMapSelects();
     detectHeader(bulkRows);
@@ -3695,7 +3700,7 @@
     var status = $('bulkStatus');
     status.textContent = 'Loading\u2026';
     bulkItems = []; bulkRows = [];
-    bulkOff.clear();
+    bulkOff.clear(); bulkQtyEdit = {};
     bulkSyncSel();
     status.classList.remove('none');
     function fail(msg) {
@@ -3756,7 +3761,7 @@
   function bulkSetAll(on) {
     bulkOff.clear();
     if (!on) bulkItems.forEach(function (it) { bulkOff.add(it.row); });
-    Array.prototype.forEach.call($('bkTable').querySelectorAll('input'), function (box) {   // no rebuild: keeps scroll position
+    Array.prototype.forEach.call($('bkTable').querySelectorAll('input[type=checkbox]'), function (box) {   // no rebuild: keeps scroll position
       box.checked = on;
       box.parentNode.parentNode.classList.toggle('bk-off', !on);
     });
@@ -3765,7 +3770,13 @@
   $('bkAll').addEventListener('click', function () { bulkSetAll(true); });
   $('bkNone').addEventListener('click', function () { bulkSetAll(false); });
   $('bkTable').addEventListener('change', function (e) {
-    var box = e.target, r = Number(box.getAttribute('data-row'));
+    var box = e.target;
+    if (box.classList && box.classList.contains('bk-qty')) {
+      var qr = Number(box.getAttribute('data-qtyrow')), qv = parseInt(box.value, 10);
+      if (!(qv >= 1 && qv <= MAX_BULK_QTY)) { bulkRenderModal(); return; }
+      bulkQtyEdit[qr] = qv; refreshBulk(); return;
+    }
+    var r = Number(box.getAttribute('data-row'));
     if (box.checked) bulkOff.delete(r); else bulkOff.add(r);
     box.parentNode.parentNode.classList.toggle('bk-off', !box.checked);
     bulkSyncSel();
@@ -3827,7 +3838,14 @@
       cell(row, it.code);
       cell(row, it.name || f.name || '\u2014', !it.name && !!f.name);
       cell(row, it.price || f.price || '\u2014', !it.price && !!f.price);
-      cell(row, String(it.qty));
+      var qtd = document.createElement('td'); var qin = document.createElement('input');
+      qin.type = 'number'; qin.min = '1'; qin.max = '9999'; qin.step = '1'; qin.className = 'bk-qty';
+      qin.value = it.qty; qin.setAttribute('data-qtyrow', it.row); qin.setAttribute('aria-label', 'Edit quantity row ' + (i + 1));
+      qtd.appendChild(qin);
+      var qbtn = document.createElement('button'); qbtn.type = 'button'; qbtn.textContent = '\u270F\uFE0F'; qbtn.title = 'Edit quantity';
+      qbtn.style.cssText = 'margin-left:4px;padding:1px 5px;cursor:pointer;';
+      qbtn.addEventListener('click', function () { qin.focus(); qin.select(); });
+      qtd.appendChild(qbtn); row.appendChild(qtd);
       cell(row, it.lineNo || 'auto', !it.lineNo);
       tbl.appendChild(row);
     });
