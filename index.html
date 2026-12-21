@@ -4348,6 +4348,7 @@
       printed.style.cssText = 'font-size:calc(var(--label-h) * 0.12);font-weight:700;margin-top:2px;';
       printed.textContent = '(Printed: ' + qty + ')';
       wrap.appendChild(printed);
+      wrap.style.transform = 'translateY(calc(var(--label-h) * -0.07))';
     }
     label.appendChild(wrap);
     return label;
