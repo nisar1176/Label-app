@@ -3476,7 +3476,7 @@
       var qty = Math.max(1, qtyNum || 1);
       if (bulkQtyEdit[i] !== undefined) qty = bulkQtyEdit[i];
       var lineNo = cell(row, bulkMap.lineNo);
-      items.push({ row: i, code: code, name: name, price: price, qty: qty, lineNo: lineNo });
+      items.push({ row: i, code: code, name: name, price: price, qty: qty, actualQty: Math.max(1, qtyNum || 1), lineNo: lineNo });
     }
     return { items: items, skipped: skipped, zeroQty: zeroQty, badQty: badQty };
   }
@@ -3533,13 +3533,13 @@
         // The bulk list has no Arabic column of its own — always taken
         // from the saved product data when there's a match.
         var arabicName = match ? (match.arabicName || '') : '';
-        var out = { code: code, name: name, price: price, qty: item.qty, lineNo: item.lineNo, vatCode: vatCode, arabicName: arabicName };
+        var out = { code: code, name: name, price: price, qty: item.qty, actualQty: item.actualQty, lineNo: item.lineNo, vatCode: vatCode, arabicName: arabicName };
         if (out.name !== item.name || out.price !== item.price) filledCount++;
         return out;
       }
 
-      if (item.name && item.price) return { code: code, name: item.name, price: item.price, qty: item.qty, lineNo: item.lineNo, vatCode: vatCode, arabicName: match ? (match.arabicName || '') : '' };
-      if (!match) return { code: code, name: item.name, price: item.price, qty: item.qty, lineNo: item.lineNo, vatCode: vatCode, arabicName: '' };
+      if (item.name && item.price) return { code: code, name: item.name, price: item.price, qty: item.qty, actualQty: item.actualQty, lineNo: item.lineNo, vatCode: vatCode, arabicName: match ? (match.arabicName || '') : '' };
+      if (!match) return { code: code, name: item.name, price: item.price, qty: item.qty, actualQty: item.actualQty, lineNo: item.lineNo, vatCode: vatCode, arabicName: '' };
       var out2 = {
         code: code,
         // A blank cell in the bulk list falls back to the saved
@@ -3547,7 +3547,7 @@
         // actually prints on the label — not the full description.
         name: item.name || match.shortDesc || match.description || match.name || '',
         price: item.price || match.price || '',
-        qty: item.qty,
+        qty: item.qty, actualQty: item.actualQty,
         lineNo: item.lineNo,
         vatCode: vatCode,
         arabicName: match.arabicName || ''
@@ -4173,7 +4173,7 @@
         // before this column existed. Printed FIRST, before the
         // item's own labels.
         var lineNoToShow = item.lineNo ? item.lineNo : (i + 1);
-        seq.push(fitOnce(createLineNumberLabel(lineNoToShow, item.qty)));
+        seq.push(fitOnce(createLineNumberLabel(lineNoToShow, item.qty, item.actualQty)));
       }
       for (var n = 0; n < item.qty; n++) {
         seq.push(tpl.cloneNode(true));
@@ -4208,7 +4208,7 @@
     var list = [];
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
-      if (currentPrintLineNumbers) list.push({ line: item.lineNo ? item.lineNo : (i + 1), qty: item.qty });
+      if (currentPrintLineNumbers) list.push({ line: item.lineNo ? item.lineNo : (i + 1), qty: item.qty, actualQty: item.actualQty });
       for (var n = 0; n < item.qty; n++) list.push({ item: item });
     }
     return list;
@@ -4271,7 +4271,7 @@
   }
 
   function makeBatchLabel(st, d) {
-    if (d.line !== undefined) return fitOnce(createLineNumberLabel(d.line, d.qty));
+    if (d.line !== undefined) return fitOnce(createLineNumberLabel(d.line, d.qty, d.actualQty));
     if (st.lastItem !== d.item) { st.lastItem = d.item; st.lastEl = fitOnce(createLabelElement(d.item)); }
     return st.lastEl.cloneNode(true);
   }
@@ -4318,7 +4318,7 @@
   // it prints as its own separate sheet/page — showing just the line
   // number in large bold text, with the quantity printed small below
   // it on a single line, and no barcode or price on it.
-  function createLineNumberLabel(lineNo, qty) {
+  function createLineNumberLabel(lineNo, qty, actualQty) {
     var label = document.createElement('div');
     label.className = 'label label-linenum';
     var wrap = document.createElement('div');
@@ -4336,12 +4336,19 @@
     qtyLabel.textContent = 'QTY :';
     var qtyValue = document.createElement('span');
     qtyValue.className = 'lbl-linenum-qty-value';
-    qtyValue.textContent = String(qty);
+    qtyValue.textContent = String(actualQty !== undefined ? actualQty : qty);
     qtyLine.appendChild(qtyLabel);
     qtyLine.appendChild(qtyValue);
     wrap.appendChild(caption);
     wrap.appendChild(value);
     wrap.appendChild(qtyLine);
+    if (actualQty !== undefined && actualQty !== qty) {
+      var printed = document.createElement('div');
+      printed.className = 'lbl-linenum-qty';
+      printed.style.cssText = 'font-size:calc(var(--label-h) * 0.12);font-weight:700;margin-top:2px;';
+      printed.textContent = '(Printed: ' + qty + ')';
+      wrap.appendChild(printed);
+    }
     label.appendChild(wrap);
     return label;
   }

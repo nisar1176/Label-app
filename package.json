@@ -1,6 +1,6 @@
 {
   "name": "barcode-label-printer",
-  "version": "1.1.6",
+  "version": "1.1.8",
   "description": "Barcode and Shelf label printer",
   "main": "main.js",
   "author": "You",
