@@ -30,6 +30,7 @@ function createWindow() {
     minWidth: 800,
     maxWidth: 800,
     maximizable: false,
+    icon: path.join(__dirname, 'icon.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: false,

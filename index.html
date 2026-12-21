@@ -89,14 +89,14 @@
   #bulkCard .bulk-cols-btn .bc-sum { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#6b778c; font-weight:600; }
   #bulkCard .bulk-cols-btn .bc-arrow { flex:0 0 auto; }
   #bulkColsBackdrop { z-index:120; align-items:center; }
-  .bulk-map { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; margin:0 0 8px; }
-  .bulk-map .bm { display:flex; align-items:center; gap:6px; height:28px; margin:0; padding:0 4px 0 8px; box-sizing:border-box; background:#fff; border:1px solid #b6c5e3; border-radius:6px; font-size:12px; font-weight:700; color:#33415c; min-width:0; }
+  .bulk-map { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:4px; margin:0 0 8px; }
+  .bulk-map .bm { display:flex; align-items:center; gap:3px; height:28px; margin:0; padding:0 3px 0 5px; box-sizing:border-box; background:#fff; border:1px solid #b6c5e3; border-radius:6px; font-size:11px; font-weight:700; color:#33415c; min-width:0; }
   .bulk-map .bm span { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .bulk-map .bm input { flex:0 0 64px; width:64px; height:22px; margin:0; padding:0; text-align:center; text-transform:uppercase; font-size:12px; font-weight:800; color:#1a4fb5; background:#eef4ff; border:1px solid #9db8e8; border-radius:4px; box-sizing:border-box; }
+  .bulk-map .bm input { flex:0 0 40px; width:40px; height:22px; margin:0; padding:0; text-align:center; text-transform:uppercase; font-size:12px; font-weight:800; color:#1a4fb5; background:#eef4ff; border:1px solid #9db8e8; border-radius:4px; box-sizing:border-box; }
   .bulk-map .bm input::placeholder { color:#188038; font-weight:700; text-transform:none; opacity:.75; }
   .bulk-map .bm.sys { border-color:#9fd3ae; background:#f1faf4; }
   .bulk-map .bm.sys input { background:#fff; border-color:#9fd3ae; }
-  .bulk-map .bm-sep select { flex:0 0 130px; width:130px; height:22px; margin:0; padding:0 0 0 2px; font-size:12px; font-weight:700; color:#1a4fb5; background:#eef4ff; border:1px solid #9db8e8; border-radius:4px; box-sizing:border-box; }
+  .bulk-map .bm-sep select { flex:0 0 62px; width:62px; height:22px; margin:0; padding:0 0 0 2px; font-size:12px; font-weight:700; color:#1a4fb5; background:#eef4ff; border:1px solid #9db8e8; border-radius:4px; box-sizing:border-box; }
   .bulk-map .bm-sep.off { opacity:.45; }
   .bulk-map .bm.bad { border-color:#d93025; background:#fdecea; }
   .pd-table td.sysval { color:#188038; font-style:italic; }
@@ -1080,17 +1080,17 @@
     <label class="bm bm-sep" title="Text/CSV files only: the character that separates the columns. Auto = tab, semicolon, pipe or comma, whichever the first line uses."><span>Separator</span><select id="bmSep"><option value="auto">Auto</option><option value="comma">Comma ,</option><option value="tab">Tab</option><option value="semi">Semicolon ;</option><option value="pipe">Pipe |</option><option value="space">Space</option></select></label>
   </div>
     <div class="pd-msgs" id="bkMsgs"></div>
+    <details id="bkRawDetails">
+      <summary style="cursor:pointer;font-weight:700;padding:6px 2px;">All data preview — tap to show / hide</summary>
+      <div class="pd-note" id="bkRawNote"></div>
+      <div class="pd-tablewrap" style="overflow:auto;"><table class="pd-table" id="bkRawTable"></table></div>
+    </details>
     <div class="bk-selbar" id="bkSelBar" hidden>
       <button type="button" class="secondary-btn" id="bkAll">Select all</button>
       <button type="button" class="secondary-btn" id="bkNone">Unselect all</button>
       <span id="bkSelCount"></span>
     </div>
     <div class="pd-tablewrap"><table class="pd-table" id="bkTable"></table></div>
-    <details id="bkRawDetails">
-      <summary style="cursor:pointer;font-weight:700;padding:6px 2px;">All data preview — tap to show / hide</summary>
-      <div class="pd-note" id="bkRawNote"></div>
-      <div class="pd-tablewrap" style="overflow:auto;"><table class="pd-table" id="bkRawTable"></table></div>
-    </details>
     <div class="pd-note" id="bkNote"></div>
     <div class="pd-actions">
       <button type="button" class="secondary-btn" id="bkChoose">Choose file&hellip;</button>

@@ -1,6 +1,6 @@
 {
   "name": "barcode-label-printer",
-  "version": "1.0.7",
+  "version": "1.0.9",
   "description": "Barcode and Shelf label printer",
   "main": "main.js",
   "author": "You",
@@ -14,11 +14,23 @@
   "build": {
     "appId": "com.local.barcodelabelprinter",
     "productName": "Barcode Label Printer",
-    "files": ["main.js", "preload.js", "index.html"],
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "icon.ico"
+    ],
     "win": {
       "target": "nsis",
       "icon": "icon.ico",
       "artifactName": "BarcodeLabelPrinterSetup.exe"
+    },
+    "nsis": {
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
+      "installerHeaderIcon": "icon.ico",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
     }
   }
 }
