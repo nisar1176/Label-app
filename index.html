@@ -123,6 +123,8 @@
   #bkTable input[type=checkbox] { width:15px; height:15px; margin:0; vertical-align:middle; cursor:pointer; }
   #bkTable tr.bk-off td { opacity:.45; }
   .bk-rawwrap { max-height:42vh; overflow-x:scroll; overflow-y:auto; }
+  #bkTable th { white-space:pre-line; }
+  #bkTable td.bk-desc { max-width:300px; white-space:normal; word-break:break-word; line-height:1.25; }
   #bkTable input.bk-qty { width:58px; height:22px; text-align:center; font-weight:800; color:#1a4fb5; background:#eef4ff; border:1px solid #9db8e8; border-radius:4px; box-sizing:border-box; }
   #bulkCard .bulk-batch { margin:0; display:flex; align-items:center; gap:6px; white-space:nowrap; flex:0 0 auto; }
   #bulkCard .bulk-checks { display:flex; align-items:center; gap:10px 24px; flex-wrap:wrap; margin-top:4px; margin-bottom:2px; }
@@ -1072,9 +1074,9 @@
 <div class="modal-backdrop" id="bulkColsBackdrop">
   <div class="modal pd-modal">
     <h2><span>View table</span> <button class="close-x" id="bkClose">&times;</button></h2>
-    <div class="pd-file">Type the column number of your file for each field (1 = first column, 2 = second, up to 999). Leave a box empty and that field is taken from the system product data (quantity 1, line number automatic).</div>
     <details id="bkRawDetails">
       <summary style="cursor:pointer;font-weight:700;padding:6px 2px;">Columns &amp; all data preview — tap to show / hide</summary>
+    <div class="pd-file">Type the column number of your file for each field (1 = first column, 2 = second, up to 999). Leave a box empty and that field is taken from the system product data (quantity 1, line number automatic).</div>
   <div class="bulk-map" id="bulkMap" title="Type the column number of your file for each field (1, 2, 3... up to 999). Leave a field empty and it is taken from the system product data (qty = 1, line no. = automatic).">
     <label class="bm"><span>Line No</span><input type="number" min="0" max="999" step="1" inputmode="numeric" id="bmLine" data-f="lineNo" maxlength="3" placeholder="system" autocomplete="off" spellcheck="false"></label>
     <label class="bm"><span>Barcode</span><input type="number" min="0" max="999" step="1" inputmode="numeric" id="bmCode" data-f="code" maxlength="3" placeholder="1" autocomplete="off" spellcheck="false"></label>
@@ -3818,14 +3820,14 @@
     try { filled = backfillFromProductData(all.map(function (x) { return Object.assign({}, x); }), $('bulkUseSystemDesc').checked).items; } catch (e) {}
     function head(label, key) {
       var i = bulkMap[key];
-      return label + ' (' + (i >= 0 ? String(i + 1) : 'system') + ')';
+      return label + '\n(' + (i >= 0 ? String(i + 1) : 'system') + ')';
     }
     var tr = document.createElement('tr');
-    ['', '#', head('Barcode', 'code'), head('Description', 'name'), head('Retail', 'price'), head('Quantity', 'qty'), head('Line No', 'lineNo')].forEach(function (h) {
+    ['', head('Line No', 'lineNo'), head('Barcode', 'code'), head('Description', 'name'), head('Retail', 'price'), head('Quantity', 'qty')].forEach(function (h) {
       var th = document.createElement('th'); th.textContent = h; tr.appendChild(th);
     });
     tbl.appendChild(tr);
-    function cell(row, text, sys) { var td = document.createElement('td'); td.textContent = text; td.title = text; if (sys) td.className = 'sysval'; row.appendChild(td); }
+    function cell(row, text, sys, cls) { var td = document.createElement('td'); td.textContent = text; td.title = text; if (sys) td.className = 'sysval'; if (cls) td.className = (td.className ? td.className + ' ' : '') + cls; row.appendChild(td); }
     all.forEach(function (it, i) {
       var f = filled[i] || it, row = document.createElement('tr');
       var box = document.createElement('input');
@@ -3834,9 +3836,9 @@
       box.setAttribute('aria-label', 'Print row ' + (i + 1));
       var boxCell = document.createElement('td'); boxCell.appendChild(box); row.appendChild(boxCell);
       if (!box.checked) row.className = 'bk-off';
-      cell(row, String(i + 1));
+      cell(row, it.lineNo || String(i + 1), !it.lineNo);
       cell(row, it.code);
-      cell(row, it.name || f.name || '\u2014', !it.name && !!f.name);
+      cell(row, it.name || f.name || '\u2014', !it.name && !!f.name, 'bk-desc');
       cell(row, it.price || f.price || '\u2014', !it.price && !!f.price);
       var qtd = document.createElement('td'); var qin = document.createElement('input');
       qin.type = 'number'; qin.min = '1'; qin.max = '9999'; qin.step = '1'; qin.className = 'bk-qty';
@@ -3846,7 +3848,6 @@
       qbtn.style.cssText = 'margin-left:4px;padding:1px 5px;cursor:pointer;';
       qbtn.addEventListener('click', function () { qin.focus(); qin.select(); });
       qtd.appendChild(qbtn); row.appendChild(qtd);
-      cell(row, it.lineNo || 'auto', !it.lineNo);
       tbl.appendChild(row);
     });
     // Preview all data: every column of the file, numbered 1..999, sideways scroll.
